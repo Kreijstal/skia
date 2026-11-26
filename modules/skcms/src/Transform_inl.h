@@ -156,10 +156,12 @@ SI F F_from_Half(U16 half) {
 #if defined(__clang__) && __clang_major__ >= 15 // for _Float16 support
     typedef _Float16 __attribute__((vector_size(16))) F16;
     return __builtin_convertvector((F16)half, F);
-#else
+#elif defined(__clang__)
     typedef int16_t __attribute__((vector_size(16))) I16;
     return __builtin_ia32_vcvtph2ps256((I16)half);
-#endif // defined(__clang))
+#else
+    return (F)_mm256_cvtph_ps((__m128i)half);
+#endif // defined(__clang__)
 #else
     U32 wide = cast<U32>(half);
     // A half is 1-5-10 sign-exponent-mantissa, with 15 exponent bias.

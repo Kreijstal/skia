@@ -180,7 +180,7 @@ is_loong64 = current_cpu == "loong64"
 opts("ml3") {
   enabled = is_x86
   sources = skia_opts.ml3_sources
-  if (is_win) {
+  if (is_msvc) {
     cflags = [ "/arch:AVX2" ]
   } else if (current_cpu == "x86") {
     cflags = [ "-march=haswell" ]
@@ -192,7 +192,7 @@ opts("ml3") {
 opts("ml4") {
   enabled = is_x86
   sources = skia_opts.ml4_sources
-  if (is_win) {
+  if (is_msvc) {
     cflags = [ "/arch:AVX512" ]
   } else if (current_cpu == "x86") {
     cflags = [ "-march=skylake-avx512" ]
@@ -512,7 +512,11 @@ optional("fontmgr_win_gdi") {
   public_defines = [ "SK_FONTMGR_GDI_AVAILABLE" ]
   public = skia_ports_windows_fonts_public
   sources = skia_ports_fonthost_win_sources
-  libs = [ "Gdi32.lib" ]
+  if (is_mingw) {
+    libs = [ "gdi32" ]
+  } else {
+    libs = [ "Gdi32.lib" ]
+  }
 }
 
 if (skia_lex) {
@@ -1021,7 +1025,11 @@ optional("gpu") {
         "src/gpu/ganesh/gl/win/GrGLMakeWinInterface.cpp",
       ]
       if (target_cpu != "arm64") {
-        libs += [ "OpenGL32.lib" ]
+        if (is_mingw) {
+          libs += [ "opengl32" ]
+        } else {
+          libs += [ "OpenGL32.lib" ]
+        }
       }
     } else {
       sources += [ "src/gpu/ganesh/gl/GrGLMakeNativeInterface_none.cpp" ]
@@ -1047,11 +1055,19 @@ optional("gpu") {
     if (skia_enable_direct3d_debug_layer) {
       public_defines += [ "SK_ENABLE_D3D_DEBUG_LAYER" ]
     }
-    libs += [
-      "d3d12.lib",
-      "dxgi.lib",
-      "d3dcompiler.lib",
-    ]
+    if (is_mingw) {
+      libs += [
+        "d3d12",
+        "dxgi",
+        "d3dcompiler",
+      ]
+    } else {
+      libs += [
+        "d3d12.lib",
+        "dxgi",
+        "d3dcompiler.lib",
+      ]
+    }
   }
 
   cflags_objcc = []
@@ -2186,17 +2202,27 @@ skia_component("skia") {
                  "src/ports/SkImageGeneratorWIC.cpp",
                  "src/ports/SkLog_win.cpp",
                ]
-    libs += [
-      "Ole32.lib",
-      "OleAut32.lib",
-    ]
-
-    if (!skia_enable_winuwp) {
+    if (is_mingw) {
       libs += [
-        "FontSub.lib",
-        "User32.lib",
-        "Usp10.lib",
+        "ole32",
+        "oleaut32",
+        "fontsub",
+        "user32",
+        "usp10",
       ]
+    } else {
+      libs += [
+        "Ole32.lib",
+        "OleAut32.lib",
+      ]
+
+      if (!skia_enable_winuwp) {
+        libs += [
+          "FontSub.lib",
+          "User32.lib",
+          "Usp10.lib",
+        ]
+      }
     }
   } else {
     sources += [ "src/ports/SkOSFile_posix.cpp" ]
@@ -2381,7 +2407,7 @@ if (((skia_enable_fontmgr_fontconfig && skia_use_freetype) ||
       "tools/fiddle/examples.cpp",
       "tools/fiddle/examples.h",
     ]
-    if (is_win) {
+    if (is_msvc) {
       cflags = [
         "/wd4756",  # Overflow in constant arithmetic
         "/wd4305",  # truncation from 'double' to 'float'
@@ -2591,9 +2617,16 @@ if (skia_enable_tools) {
             "tools/ganesh/gl/win/SkWGL.h",
             "tools/ganesh/gl/win/SkWGL_win.cpp",
           ]
-          libs += [ "Gdi32.lib" ]
-          if (target_cpu != "arm64") {
-            libs += [ "OpenGL32.lib" ]
+          if (is_mingw) {
+            libs += [ "gdi32" ]
+            if (target_cpu != "arm64") {
+              libs += [ "opengl32" ]
+            }
+          } else {
+            libs += [ "Gdi32.lib" ]
+            if (target_cpu != "arm64") {
+              libs += [ "OpenGL32.lib" ]
+            }
           }
         } else if (is_wasm) {
           # TODO: replace with webgl test context
@@ -2858,7 +2891,9 @@ if (skia_enable_tools) {
     } else if (is_mac) {
       sources += [ "tools/AutoreleasePool.mm" ]
       frameworks += [ "Foundation.framework" ]
-    } else if (is_win && !skia_enable_winuwp) {
+    } else if (is_mingw) {
+      libs += [ "dbghelp" ]
+    } else if (is_msvc && !skia_enable_winuwp) {
       libs += [ "DbgHelp.lib" ]
     }
 

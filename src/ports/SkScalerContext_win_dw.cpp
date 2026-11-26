@@ -52,6 +52,10 @@
 #include <dwrite_1.h>
 #include <dwrite_3.h>
 
+#ifndef _MSC_VER
+#define GetGlyphImageFormats GetGlyphImageFormats_
+#endif
+
 namespace {
 static inline const constexpr bool kSkShowTextBlitCoverage = false;
 
@@ -629,11 +633,11 @@ bool SkScalerContext_DW::drawColorV1Paint(SkCanvas& canvas,
     auto drawChildren = [&](uint32_t childCount) -> bool {
         if (childCount != 0) {
             DWRITE_PAINT_ELEMENT childElement;
-            HRB(reader.MoveToFirstChild(&childElement));
+            HRB(reader.MoveToFirstChild(&childElement, 0));
             this->drawColorV1Paint(canvas, reader, childElement);
 
             for (uint32_t i = 1; i < childCount; i++) {
-                HRB(reader.MoveToNextSibling(&childElement));
+                HRB(reader.MoveToNextSibling(&childElement, 0));
                 this->drawColorV1Paint(canvas, reader, childElement);
             }
 
@@ -1196,13 +1200,13 @@ bool SkScalerContext_DW::drawColorV1Paint(SkCanvas& canvas,
         DWRITE_PAINT_ELEMENT sourceElement;
         DWRITE_PAINT_ELEMENT backdropElement;
 
-        HRBM(reader.MoveToFirstChild(&sourceElement), "Could not move to child.");
-        HRBM(reader.MoveToNextSibling(&backdropElement), "Could not move to sibiling.");
+        HRBM(reader.MoveToFirstChild(&sourceElement, 0), "Could not move to child.");
+        HRBM(reader.MoveToNextSibling(&backdropElement, 0), "Could not move to sibiling.");
         canvas.saveLayer(nullptr, nullptr);
         this->drawColorV1Paint(canvas, reader, backdropElement);
 
         HRBM(reader.MoveToParent(), "Could not move to parent.");
-        HRBM(reader.MoveToFirstChild(&sourceElement), "Could not move to child.");
+        HRBM(reader.MoveToFirstChild(&sourceElement, 0), "Could not move to child.");
         canvas.saveLayer(nullptr, &blendModePaint);
         this->drawColorV1Paint(canvas, reader, sourceElement);
 
@@ -1233,7 +1237,7 @@ bool SkScalerContext_DW::drawColorV1Image(const SkGlyph& glyph, SkCanvas& canvas
     DWRITE_PAINT_ELEMENT paintElement;
     D2D_RECT_F clipBox;
     DWRITE_PAINT_ATTRIBUTES attributes;
-    HRBM(paintReader->SetCurrentGlyph(glyphIndex, &paintElement, &clipBox, &attributes),
+    HRBM(paintReader->SetCurrentGlyph(glyphIndex, &paintElement, 0, &clipBox, &attributes),
          "Could not set current glyph.");
 
     if (paintElement.paintType == DWRITE_PAINT_TYPE_NONE) {
@@ -1262,7 +1266,8 @@ bool SkScalerContext_DW::drawColorV1Image(const SkGlyph& glyph, SkCanvas& canvas
 
     // The DirectWrite interface returns resolved colors if these are provided.
     // Indexes and alphas are reported but there is no reason to duplicate the color calculation.
-    paintReader->SetTextColor(dw_color_from(SkColor4f::FromColor(fRec.fForegroundColor)));
+    auto dwColor = dw_color_from(SkColor4f::FromColor(fRec.fForegroundColor));
+    paintReader->SetTextColor(&dwColor);
     paintReader->SetCustomColorPalette(typeface->fDWPalette.get(), typeface->fPaletteEntryCount);
 
     return this->drawColorV1Paint(canvas, *paintReader, paintElement);
@@ -1299,11 +1304,11 @@ bool SkScalerContext_DW::generateColorV1PaintBounds(
             return true;
         }
         DWRITE_PAINT_ELEMENT childElement;
-        HRB(reader.MoveToFirstChild(&childElement));
+        HRB(reader.MoveToFirstChild(&childElement, 0));
         this->generateColorV1PaintBounds(ctm, bounds, reader, childElement);
 
         for (uint32_t i = 1; i < childCount; ++i) {
-            HRB(reader.MoveToNextSibling(&childElement));
+            HRB(reader.MoveToNextSibling(&childElement, 0));
             this->generateColorV1PaintBounds(ctm, bounds, reader, childElement);
         }
 
@@ -1449,7 +1454,7 @@ bool SkScalerContext_DW::generateColorV1Metrics(const SkGlyph& glyph, SkRect* bo
     D2D_RECT_F clipBox;
     DWRITE_PAINT_ATTRIBUTES attributes;
     // If the glyph is not color this will succeed but return paintType NONE.
-    HRBM(paintReader->SetCurrentGlyph(glyphIndex, &paintElement, &clipBox, &attributes),
+    HRBM(paintReader->SetCurrentGlyph(glyphIndex, &paintElement, 0, &clipBox, &attributes),
          "Could not set the current glyph.");
 
     if (paintElement.paintType == DWRITE_PAINT_TYPE_NONE) {

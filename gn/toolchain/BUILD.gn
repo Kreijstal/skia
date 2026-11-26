@@ -28,7 +28,7 @@ declare_args() {
 }
 
 # For 'shell' see https://ninja-build.org/manual.html#ref_rule_command
-if (host_os == "win") {
+if (host_os == "win" && !is_mingw) {
   shell = "cmd.exe /c "
   stamp = "$shell echo >"
 } else {
@@ -317,6 +317,8 @@ template("gcc_like_toolchain") {
       rpath = "-Wl,-soname,$soname"
       if (current_os == "mac" || current_os == "ios" || current_os == "tvos") {
         rpath = "-Wl,-install_name,@rpath/$soname"
+      } else if (is_mingw) {
+        rpath =""
       }
 
       rspfile = "{{output}}.rsp"
@@ -347,6 +349,8 @@ template("gcc_like_toolchain") {
         default_output_extension = ".dylib"
       } else if (current_os == "wasm" && !is_canvaskit) {
         default_output_extension = ".wasm.so"
+      } else if (is_mingw) {
+        default_output_extension = ".dll"
       } else {
         default_output_extension = ".so"
       }
@@ -376,6 +380,10 @@ template("gcc_like_toolchain") {
       command = "$link {{ldflags}} $_start_group @$rspfile {{frameworks}} {{solibs}} $_end_group {{libs}} -o $exe_name"
 
       outputs = [ "$exe_name" ]
+      output_extension = ""
+      if (is_mingw) {
+        output_extension = ".exe"
+      }
       description = "link {{output}}"
       if (0 <= link_pool_depth) {
         pool = ":link_pool($default_toolchain)"

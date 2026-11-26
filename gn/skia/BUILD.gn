@@ -59,7 +59,7 @@ config("default") {
   # Disable warnings about unknown attributes.
   # (These unknown attribute warnings are on by default, so we don't make
   # disabling them part of :warnings, as some targets remove :warnings.)
-  if (is_win && !is_clang) {
+  if (is_msvc && !is_clang) {
     cflags += [
       "/wd5030",
       "/wd5051",
@@ -74,7 +74,7 @@ config("default") {
     cflags += [ "-ffp-contract=off" ]
   }
 
-  if (is_win) {
+  if (is_msvc) {
     if (is_clang && current_cpu == "arm64") {
       cflags += [ "--target=arm64-windows" ]
     }
@@ -123,6 +123,16 @@ config("default") {
       "$win_sdk/Lib/$win_sdk_version/um/$current_cpu",
       "$win_vc/Tools/MSVC/$win_toolchain_version/lib/$current_cpu",
     ]
+  } else if (is_mingw) {
+    cflags += [ "-Wa,-mbig-obj" ]
+    if (current_cpu == "x64") {
+      cflags += [ "-msse3" ]
+    }
+    defines += [
+      "_CRT_SECURE_NO_WARNINGS",
+      "WIN32_LEAN_AND_MEAN",
+      "NOMINMAX",
+    ]
   } else {
     cflags += [
       "-fPIC",
@@ -153,7 +163,7 @@ config("default") {
     ]
   }
 
-  if (malloc != "" && !is_win) {
+  if (malloc != "" && !is_msvc) {
     cflags += [
       "-fno-builtin-malloc",
       "-fno-builtin-calloc",
@@ -170,7 +180,7 @@ config("default") {
 
   if (show_includes) {
     assert(is_clang, "show_includes requires clang to build.")
-    if (is_win) {
+    if (is_msvc) {
       cflags += [
         "/clang:-H",
         "/clang:-fshow-skipped-includes",
@@ -350,7 +360,7 @@ config("default") {
       cflags += [ "-fno-sanitize=function" ]
     }
 
-    if (is_win) {
+    if (is_msvc) {
       cflags += [
         # On Release builds, we get strange warnings about string literals.
         "/GF-",
@@ -422,14 +432,14 @@ config("warnings") {
   cflags_objcc = []
 
   if (werror) {
-    if (is_win) {
+    if (is_msvc) {
       cflags += [ "/WX" ]
     } else {
       cflags += [ "-Werror" ]
     }
   }
 
-  if (is_win) {
+  if (is_msvc) {
     cflags += [
       "/W3",  # Turn on lots of warnings.
 
@@ -685,7 +695,7 @@ config("warnings") {
 }
 
 config("warnings_for_public_headers") {
-  if (is_clang) {
+  if (is_clang && !is_mingw) {
     cflags = [
       "-Wsign-conversion",
       "-Wunused-parameter",
@@ -713,7 +723,7 @@ config("debug_symbols") {
       "-gline-tables-only",
       "-funwind-tables",  # Helps make in-process backtraces fuller.
     ]
-  } else if (is_win) {
+  } else if (is_msvc) {
     cflags = [ "/Z7" ]
     if (is_clang) {
       cflags += [ "-gcodeview-ghash" ]
@@ -733,7 +743,7 @@ config("no_rtti") {
   # -fsanitize=vptr requires RTTI which is enabled as a part of
   # -fsanitize=undefined
   if (sanitize != "ASAN") {
-    if (is_win) {
+    if (is_msvc) {
       cflags_cc = [ "/GR-" ]
     } else {
       cflags_cc = [ "-fno-rtti" ]
@@ -744,7 +754,7 @@ config("no_rtti") {
 
 config("optimize") {
   ldflags = []
-  if (is_win) {
+  if (is_msvc) {
     cflags = [
       "/O2",
       "/Zc:inline",
@@ -799,12 +809,12 @@ config("trivial_abi") {
 #
 # As of 2024, only GCC is aggressive about strict aliasing. Clang isn't.
 config("strict_aliasing") {
-  if (!is_win) {
+  if (!is_msvc) {
     cflags = [ "-fstrict-aliasing" ]
   }
 }
 config("no_strict_aliasing") {
-  if (!is_win) {
+  if (!is_msvc) {
     cflags = [ "-fno-strict-aliasing" ]
   }
 }
@@ -822,7 +832,9 @@ config("executable") {
       "-rdynamic",
       "-Wl,-rpath,\$ORIGIN",
     ]
-  } else if (is_win) {
+  } else if (is_mingw) {
+    ldflags = [ "-mconsole" ]
+  } else if (is_msvc) {
     ldflags = [
       "/SUBSYSTEM:CONSOLE",  # Quiet "no subsystem specified; CONSOLE assumed".
       "/INCREMENTAL:NO",  # Quiet warnings about failing to incrementally link

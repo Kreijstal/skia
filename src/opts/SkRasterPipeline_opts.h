@@ -1749,7 +1749,7 @@ SI F approx_powf(F x, float y) { return approx_powf(x, F_(y)); }
 #endif
 
 SI F from_half(U16 h) {
-#if defined(SKRP_CPU_NEON) && defined(SK_CPU_ARM64)
+#if defined(SKRP_CPU_NEON) && defined(SK_CPU_ARM64) && !defined(__GNUC__)
     return vcvt_f32_f16((float16x4_t)h);
 
 #elif defined(SKRP_CPU_ML4)
@@ -1772,7 +1772,7 @@ SI F from_half(U16 h) {
 }
 
 SI U16 to_half(F f) {
-#if defined(SKRP_CPU_NEON) && defined(SK_CPU_ARM64)
+#if defined(SKRP_CPU_NEON) && defined(SK_CPU_ARM64) && !defined(__GNUC__)
     return (U16)vcvt_f16_f32(f);
 
 #elif defined(SKRP_CPU_ML4)
@@ -1930,7 +1930,11 @@ static void start_pipeline(size_t dx, size_t dy,
 }
 
 #if SK_HAS_MUSTTAIL
+#if defined(__clang__)
     #define SKRP_MUSTTAIL [[clang::musttail]]
+#else
+    #define SKRP_MUSTTAIL [[musttail]]
+#endif
 #else
     #define SKRP_MUSTTAIL
 #endif

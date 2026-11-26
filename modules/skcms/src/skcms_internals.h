@@ -70,7 +70,7 @@ extern "C" {
             #define SKCMS_HAS_MUSTTAIL 0
         #endif
     #elif !defined(__clang__) && !defined(SKCMS_HAS_MUSTTAIL)
-        #if __has_cpp_attribute(clang::musttail)
+        #if __has_cpp_attribute(clang::musttail) && !defined(__MINGW32__)
             #define SKCMS_HAS_MUSTTAIL 1
         #else
             #define SKCMS_HAS_MUSTTAIL 0

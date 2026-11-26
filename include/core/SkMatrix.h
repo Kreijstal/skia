@@ -1593,7 +1593,7 @@ public:
         @param b  SkMatrix to compare
         @return   true if SkMatrix a and SkMatrix b are numerically not equal
     */
-    friend SK_API bool operator!=(const SkMatrix& a, const SkMatrix& b) {
+    friend bool operator!=(const SkMatrix& a, const SkMatrix& b) {
         return !(a == b);
     }
 

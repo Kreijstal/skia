@@ -1228,7 +1228,12 @@ static SkTScopedComPtr<IDWriteFontFace> create_font_face_from_stream(
     }
 
     SkTScopedComPtr<IDWriteFontFaceReference> fontFaceReference;
+#if defined(__MINGW32__)
+    // mingw-w64's widl names this overload with a trailing underscore.
+    HRN(factory3->CreateFontFaceReference_(
+#else
     HRN(factory3->CreateFontFaceReference(
+#endif
             fontFile.get(), ttcIndex, simulations, &fontFaceReference));
 
     // DirectWrite applies simulations even to faces that are already bold or italic, as
